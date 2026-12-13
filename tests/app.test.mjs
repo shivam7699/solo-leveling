@@ -23,6 +23,9 @@ import {
     validateImportPayload, applyImportData, buildFullExport, buildMonthExport, buildTodayBackup
 } from '../js/features/backup.js';
 import { aggregateMonth } from '../js/ui/chartsView.js';
+import {
+    getReminder, saveReminder, shouldNotify, markNotified, reminderMessage, countIncompleteToday, DEFAULT_REMINDER
+} from '../js/features/reminders.js';
 
 function freezeTime(iso) {
     mock.timers.enable({ apis: ['Date'], now: new Date(iso) });
@@ -781,6 +784,76 @@ describe('backup / import / export', () => {
         assert.equal(payload.monthLabel, 'March 2025');
         assert.deepEqual(payload.habits[0].completedDates, ['2025-03-01', '2025-03-02']);
         assert.match(filename, /2025-03/);
+    });
+});
+
+describe('reminders', () => {
+    const at = (h, m = 0) => new Date(2025, 2, 12, h, m); // Wed 12 Mar 2025
+    const open = { id: 'a', completedDates: [] };
+    const done = { id: 'b', completedDates: ['2025-03-12'] };
+    const on = (time = '20:00', extra = {}) => ({ enabled: true, time, lastNotified: null, ...extra });
+
+    test('defaults: off, 20:00, never sent', () => {
+        assert.deepEqual(getReminder(), DEFAULT_REMINDER);
+    });
+    test('save merges, validates and persists', () => {
+        saveReminder({ enabled: true });
+        const saved = saveReminder({ time: '07:30' });
+        assert.deepEqual(saved, { enabled: true, time: '07:30', lastNotified: null });
+        assert.deepEqual(getReminder(), saved);
+    });
+    test('invalid values fall back to safe defaults', () => {
+        saveReminder({ enabled: 'yes', time: '25:99', lastNotified: 'yesterday' });
+        assert.deepEqual(getReminder(), DEFAULT_REMINDER);
+        saveReminder({ time: '9:5' });
+        assert.equal(getReminder().time, '20:00');
+    });
+    test('corrupt storage does not throw', () => {
+        localStorage.setItem('reminder', '{broken');
+        assert.deepEqual(getReminder(), DEFAULT_REMINDER);
+        localStorage.setItem('reminder', 'null');
+        assert.deepEqual(getReminder(), DEFAULT_REMINDER);
+    });
+    test('does nothing when disabled', () => {
+        assert.equal(shouldNotify({ ...on(), enabled: false }, [open], at(23)).notify, false);
+    });
+    test('waits for the reminder time, then fires (inclusive)', () => {
+        assert.equal(shouldNotify(on('20:00'), [open], at(19, 59)).notify, false);
+        assert.equal(shouldNotify(on('20:00'), [open], at(20, 0)).notify, true);
+        assert.equal(shouldNotify(on('20:00'), [open], at(23, 59)).notify, true);
+    });
+    test('reports how many habits are left', () => {
+        const r = shouldNotify(on('08:00'), [open, done, { id: 'c', completedDates: [] }], at(9));
+        assert.deepEqual(r, { notify: true, remaining: 2 });
+    });
+    test('no reminder when everything is done or there are no habits', () => {
+        assert.equal(shouldNotify(on('08:00'), [done], at(9)).notify, false);
+        assert.equal(shouldNotify(on('08:00'), [], at(9)).notify, false);
+    });
+    test('sent at most once per day, again the next day', () => {
+        assert.equal(shouldNotify(on('08:00', { lastNotified: '2025-03-12' }), [open], at(9)).notify, false);
+        assert.equal(shouldNotify(on('08:00', { lastNotified: '2025-03-11' }), [open], at(9)).notify, true);
+    });
+    test('markNotified stores today and stops further reminders', () => {
+        saveReminder({ enabled: true, time: '08:00' });
+        assert.equal(shouldNotify(getReminder(), [open], at(9)).notify, true);
+        markNotified(at(9));
+        assert.equal(getReminder().lastNotified, '2025-03-12');
+        assert.equal(shouldNotify(getReminder(), [open], at(9)).notify, false);
+    });
+    test('only counts check-ins from today', () => {
+        const yesterdayOnly = { id: 'y', completedDates: ['2025-03-11'] };
+        assert.equal(countIncompleteToday([yesterdayOnly], '2025-03-12'), 1);
+        assert.equal(countIncompleteToday([done, open], '2025-03-12'), 1);
+    });
+    test('message wording for 1 and many', () => {
+        assert.match(reminderMessage(1), /^1 habit left/);
+        assert.match(reminderMessage(3), /^3 habits left/);
+    });
+    test('clearing all data keeps the reminder settings', () => {
+        saveReminder({ enabled: true, time: '06:15' });
+        resetAllState();
+        assert.equal(getReminder().time, '06:15');
     });
 });
 

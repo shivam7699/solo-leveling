@@ -50,3 +50,10 @@ npm test
 ```
 
 Uses Node's built-in test runner (no dependencies).
+
+## Reminders and install
+
+- **Daily reminder:** click the bell in the top bar, turn it on and pick a time. If habits are still open after that time you get a browser notification and an in-app banner (once per day).
+  Reminders only fire while the app is open or installed and running; a browser cannot wake a closed page without a push server.
+- **Install and offline:** served over http(s) the app registers a service worker, caches itself (including Tailwind, Chart.js and the font) and can be installed from the browser's address bar. It then starts without a network connection.
+- After changing the list of app files, bump `VERSION` in `sw.js` so old caches are dropped.

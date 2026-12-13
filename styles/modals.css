@@ -361,3 +361,7 @@ select.input-field {
         transform: translateY(100vh) rotate(360deg);
     }
 }
+
+.input-field[type="time"] {
+    color-scheme: dark;
+}

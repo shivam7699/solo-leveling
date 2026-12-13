@@ -40,6 +40,7 @@ import {
     openGoalModal,
     renderGoals
 } from './ui/goalsView.js';
+import { checkReminder, closeReminderModal, initReminderUI } from './ui/reminderView.js';
 import {
     loadMonthData,
     populateMonthSelector,
@@ -221,6 +222,7 @@ function init() {
     initPlayerUI();
     initHabitsUI(refreshChartsAndMonths);
     initGoalsUI(renderHabits);
+    initReminderUI(() => switchTab('habits'));
 
     document.getElementById('btn-add-habit')?.addEventListener('click', openHabitModal);
     document.getElementById('btn-empty-add-habit')?.addEventListener('click', openHabitModal);
@@ -263,6 +265,7 @@ function init() {
             closeHabitModal();
             closeGoalModal();
             closeLinkModal();
+            closeReminderModal();
             closeCropModal();
             collapsePlayerCard();
         }
@@ -282,6 +285,18 @@ function init() {
         }
     }, 60000);
     setTimeout(checkForAutoBackup, 2000);
+
+    // Daily reminder: check on start-up, every 30 s, and whenever the tab becomes visible again.
+    setTimeout(checkReminder, 3000);
+    setInterval(checkReminder, 30000);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkReminder();
+    });
+
+    // Offline support + installable app (needs http(s); skipped on file://).
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        navigator.serviceWorker.register('./sw.js').catch(() => { /* app still works without it */ });
+    }
 }
 
 if (document.readyState === 'loading') {

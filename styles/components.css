@@ -1053,3 +1053,26 @@ input:checked + .toggle-slider:before {
 .ach-tile.unlocked .text-2xl {
     filter: grayscale(1) sepia(1) hue-rotate(130deg) saturate(3.2) brightness(1.1);
 }
+
+/* Daily reminder toast (bottom-left, so it does not overlap the backup toast) */
+.reminder-toast {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    max-width: 320px;
+    background: var(--card);
+    border: 1px solid var(--accent-line);
+    padding: 16px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    z-index: 96;
+}
+
+@media (max-width: 640px) {
+    .reminder-toast {
+        bottom: 76px;
+        left: 14px;
+        right: 14px;
+        max-width: none;
+    }
+}
